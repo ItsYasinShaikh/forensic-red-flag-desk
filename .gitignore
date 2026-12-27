@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local secrets / overrides
+.streamlit/secrets.toml
+
+# Internal working notes and backups
+AGENTS.md
+config/*.bak

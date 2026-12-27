@@ -1,0 +1,340 @@
+{
+  "form_year": "2024",
+  "schema_version": "1.0",
+  "notes": [
+    "Maps canonical engine keys to Form 990 XML element names and printed form labels. It does not rely on IRS line numbers, and nothing here guarantees line numbers or element names are stable across form revisions.",
+    "COMPATIBILITY: parser.py reads data[form_year].fields, with each entry shaped {xpath, unit, page, section}. Other keys are ignored by the parser and exist for humans and the critique agent.",
+    "NOTHING IN THIS FILE IS VERIFIED. Every xpath is null on purpose. parser.py turns a null xpath into a PRECONDITION_FAILED error and lists the key in missing_fields, so no value is guessed. candidate_elements are unverified hints from memory. Check each against the IRS e-file schema for this tax year, set xpath, then change verification_status.",
+    "PAGE REFERENCES: the XML carries no page numbers. page is null on every field, and engine.py blocks publication of any finding without an integer page >= 1. page_hint values are unverified and must be confirmed against the filed PDF before use.",
+    "COMPOSITE FIELDS: a field spec may carry an explicit \"xpath_aggregate\" list (parser.py sums only the listed elements; absent components are skipped and a present non-numeric component refuses the whole field). cash_and_equivalents_t uses this to add CashNonInterestBearingGrp/EOYAmt and SavingsAndTempCashInvstGrp/EOYAmt. schedule_l_reported_amount remains unmapped (xpath null) until the Schedule L amount elements are verified. Specs marked \"schedule_l_fields\": true are reported as \"Not filed in this XML\" when the return contains no IRS990ScheduleL, instead of counting as missing fields.",
+    "PRIOR-YEAR VALUES: unrestricted_net_assets_t1 is intended to be the beginning-of-year amount on the same return. Confirm that it equals the prior year's end-of-year figure before relying on it.",
+    "NPO-03: compensation keys are listed under held_compensation_keys only, not under fields, so the parser cannot ingest them. Aggregation stays held (UNVERIFIED_HOLD) until field definitions and overlap rules between Part VII and Schedule J are verified. Board independence is mapped separately and can run on its own.",
+    "MISSING CONFIG: if this file or the form_year entry is absent, parse_form990_xml returns status INSUFFICIENT_DATA with missing_fields ['form_year_config'], and engine.py returns INSUFFICIENT_DATA for every NPO rule."
+  ],
+  "2024": {
+    "namespaces": {
+      "irs": "http://www.irs.gov/efile"
+    },
+    "entity_name_xpath": "irs:ReturnHeader/irs:Filer/irs:BusinessName/irs:BusinessNameLine1Txt",
+    "entity_name_xpath_verification_status": "UNVERIFIED",
+    "fields": {
+      "functional_program_expenses": {
+        "xpath": "irs:ReturnData/irs:IRS990/irs:TotalFunctionalExpensesGrp/irs:ProgramServicesAmt",
+        "unit": "USD",
+        "page": null,
+        "page_hint": 10,
+        "section": "Part IX - Statement of Functional Expenses",
+        "verification_status": "UNVERIFIED",
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:TotalFunctionalExpensesGrp/irs:ProgramServicesAmt",
+          "irs:ReturnData/irs:IRS990/irs:TotalProgramServiceExpensesAmt"
+        ]
+      },
+      "total_functional_expenses": {
+        "xpath": "irs:ReturnData/irs:IRS990/irs:TotalFunctionalExpensesGrp/irs:TotalAmt",
+        "unit": "USD",
+        "page": null,
+        "page_hint": 10,
+        "section": "Part IX - Statement of Functional Expenses",
+        "verification_status": "UNVERIFIED",
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:TotalFunctionalExpensesGrp/irs:TotalAmt"
+        ]
+      },
+      "cash_and_equivalents_t": {
+        "xpath": null,
+        "xpath_aggregate": [
+          "irs:ReturnData/irs:IRS990/irs:CashNonInterestBearingGrp/irs:EOYAmt",
+          "irs:ReturnData/irs:IRS990/irs:SavingsAndTempCashInvstGrp/irs:EOYAmt"
+        ],
+        "unit": "USD",
+        "page": null,
+        "page_hint": 11,
+        "section": "Part X - Balance Sheet (end of year)",
+        "verification_status": "VERIFIED_XML_SAMPLE",
+        "requires_aggregation": true,
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:CashNonInterestBearingGrp/irs:EOYAmt",
+          "irs:ReturnData/irs:IRS990/irs:SavingsAndTempCashInvstGrp/irs:EOYAmt"
+        ],
+        "verification_note": "Both listed xpaths were checked against a real 2024 IRS e-file return (returnVersion 2024v5.1). The sum is the raw total; no scaling or rounding."
+      },
+      "marketable_securities_t": {
+        "xpath": "irs:ReturnData/irs:IRS990/irs:InvestmentsPubTradedSecGrp/irs:EOYAmt",
+        "unit": "USD",
+        "page": null,
+        "page_hint": 11,
+        "section": "Part X - Balance Sheet (end of year)",
+        "verification_status": "UNVERIFIED",
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:InvestmentsPubTradedSecGrp/irs:EOYAmt"
+        ]
+      },
+      "total_expenses_t": {
+        "xpath": "irs:ReturnData/irs:IRS990/irs:CYTotalExpensesAmt",
+        "unit": "USD",
+        "page": null,
+        "page_hint": 1,
+        "section": "Part I - Summary",
+        "verification_status": "UNVERIFIED",
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:CYTotalExpensesAmt",
+          "irs:ReturnData/irs:IRS990/irs:TotalFunctionalExpensesGrp/irs:TotalAmt"
+        ]
+      },
+      "unrestricted_net_assets_t": {
+        "xpath": "irs:ReturnData/irs:IRS990/irs:NoDonorRestrictionNetAssetsGrp/irs:EOYAmt",
+        "unit": "USD",
+        "page": null,
+        "page_hint": 11,
+        "section": "Part X - Balance Sheet (end of year), net assets without donor restrictions",
+        "verification_status": "UNVERIFIED",
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:NoDonorRestrictionNetAssetsGrp/irs:EOYAmt"
+        ]
+      },
+      "unrestricted_net_assets_t1": {
+        "xpath": "irs:ReturnData/irs:IRS990/irs:NoDonorRestrictionNetAssetsGrp/irs:BOYAmt",
+        "unit": "USD",
+        "page": null,
+        "page_hint": 11,
+        "section": "Part X - Balance Sheet (beginning of year), net assets without donor restrictions",
+        "verification_status": "UNVERIFIED",
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:NoDonorRestrictionNetAssetsGrp/irs:BOYAmt"
+        ]
+      },
+      "voting_members_total": {
+        "xpath": "irs:ReturnData/irs:IRS990/irs:VotingMembersGoverningBodyCnt",
+        "unit": "count",
+        "page": null,
+        "page_hint": 6,
+        "section": "Part VI - Governance, Management, and Disclosure (Section A)",
+        "verification_status": "UNVERIFIED",
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:VotingMembersGoverningBodyCnt"
+        ]
+      },
+      "voting_members_independent": {
+        "xpath": "irs:ReturnData/irs:IRS990/irs:VotingMembersIndependentCnt",
+        "unit": "count",
+        "page": null,
+        "page_hint": 6,
+        "section": "Part VI - Governance, Management, and Disclosure (Section A)",
+        "verification_status": "UNVERIFIED",
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:VotingMembersIndependentCnt"
+        ]
+      },
+      "schedule_l_reported_amount": {
+        "xpath": null,
+        "unit": "USD",
+        "page": null,
+        "page_hint": null,
+        "section": "Schedule L - Transactions With Interested Persons",
+        "verification_status": "UNVERIFIED",
+        "requires_aggregation": true,
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990ScheduleL"
+        ],
+        "schedule_l_fields": true
+      },
+      "has_schedule_l_flag": {
+        "xpath": null,
+        "unit": "boolean",
+        "page": null,
+        "page_hint": null,
+        "section": "Part IV - Checklist of Required Schedules / Schedule L",
+        "verification_status": "UNVERIFIED",
+        "note": "Schedule L presence is probed by parser.py (any IRS990ScheduleL element). When absent the key is reported as \"Not filed in this XML\" and excluded from missing_fields; no boolean value is guessed. When present, this key still has no xpath and stays missing until mapped.",
+        "candidate_elements": [],
+        "schedule_l_fields": true
+      },
+      "total_revenue": {
+        "xpath": "irs:ReturnData/irs:IRS990/irs:CYTotalRevenueAmt",
+        "unit": "USD",
+        "page": null,
+        "page_hint": 1,
+        "section": "Part I - Summary",
+        "verification_status": "UNVERIFIED",
+        "candidate_elements": [
+          "irs:ReturnData/irs:IRS990/irs:CYTotalRevenueAmt",
+          "irs:ReturnData/irs:IRS990/irs:TotalRevenueGrp/irs:TotalRevenueColumnAmt"
+        ]
+      }
+    },
+    "line_item_aliases": {
+      "functional_program_expenses": {
+        "rule_ids": [
+          "NPO-01"
+        ],
+        "part": "Part IX",
+        "section": "Statement of Functional Expenses",
+        "label_aliases": [
+          "Total program service expenses",
+          "Program service expenses",
+          "Program services (column B)"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "total_functional_expenses": {
+        "rule_ids": [
+          "NPO-01"
+        ],
+        "part": "Part IX",
+        "section": "Statement of Functional Expenses",
+        "label_aliases": [
+          "Total functional expenses",
+          "Total expenses (column A)"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "cash_and_equivalents_t": {
+        "rule_ids": [
+          "NPO-02"
+        ],
+        "part": "Part X",
+        "section": "Balance Sheet",
+        "label_aliases": [
+          "Cash - non-interest-bearing",
+          "Savings and temporary cash investments"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "marketable_securities_t": {
+        "rule_ids": [
+          "NPO-02"
+        ],
+        "part": "Part X",
+        "section": "Balance Sheet",
+        "label_aliases": [
+          "Investments - publicly traded securities"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "total_expenses_t": {
+        "rule_ids": [
+          "NPO-02"
+        ],
+        "part": "Part I / Part IX",
+        "section": "Summary / Statement of Functional Expenses",
+        "label_aliases": [
+          "Total expenses",
+          "Total functional expenses"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "unrestricted_net_assets_t": {
+        "rule_ids": [
+          "NPO-02"
+        ],
+        "part": "Part X",
+        "section": "Balance Sheet",
+        "label_aliases": [
+          "Net assets without donor restrictions",
+          "Unrestricted net assets"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "unrestricted_net_assets_t1": {
+        "rule_ids": [
+          "NPO-02"
+        ],
+        "part": "Part X",
+        "section": "Balance Sheet (beginning of year)",
+        "label_aliases": [
+          "Net assets without donor restrictions (beginning of year)",
+          "Unrestricted net assets (beginning of year)"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "voting_members_total": {
+        "rule_ids": [
+          "NPO-03"
+        ],
+        "part": "Part VI",
+        "section": "Section A - Governing Body and Management",
+        "label_aliases": [
+          "Number of voting members of the governing body"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "voting_members_independent": {
+        "rule_ids": [
+          "NPO-03"
+        ],
+        "part": "Part VI",
+        "section": "Section A - Governing Body and Management",
+        "label_aliases": [
+          "Number of independent voting members of the governing body"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "schedule_l_reported_amount": {
+        "rule_ids": [
+          "NPO-04"
+        ],
+        "part": "Schedule L",
+        "section": "Transactions With Interested Persons",
+        "label_aliases": [
+          "Amount of transaction",
+          "Amount of loan",
+          "Amount of grant or assistance"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "has_schedule_l_flag": {
+        "rule_ids": [
+          "NPO-04"
+        ],
+        "part": "Part IV / Schedule L",
+        "section": "Schedule L present",
+        "label_aliases": [
+          "Schedule L, Transactions With Interested Persons"
+        ],
+        "verification_status": "UNVERIFIED"
+      },
+      "total_revenue": {
+        "rule_ids": [
+          "NPO-04"
+        ],
+        "part": "Part I / Part VIII",
+        "section": "Summary / Statement of Revenue",
+        "label_aliases": [
+          "Total revenue"
+        ],
+        "verification_status": "UNVERIFIED"
+      }
+    },
+    "held_compensation_keys": {
+      "status_note": "NPO-03 compensation aggregation is HELD. These keys are NOT in fields and are not ingested by parser.py. Do not aggregate until each field's definition and its overlap with Schedule J are verified.",
+      "reportable_compensation": {
+        "verification_status": "UNVERIFIED_HOLD",
+        "part": "Part VII",
+        "section": "Section A - Officers, Directors, Trustees, Key Employees, Highest Compensated Employees",
+        "label_aliases": [
+          "Reportable compensation from the organization (W-2/1099-MISC/1099-NEC)"
+        ],
+        "overlap_check": "PENDING"
+      },
+      "related_organization_compensation": {
+        "verification_status": "UNVERIFIED_HOLD",
+        "part": "Part VII",
+        "section": "Section A",
+        "label_aliases": [
+          "Reportable compensation from related organizations (W-2/1099-MISC/1099-NEC)"
+        ],
+        "overlap_check": "PENDING"
+      },
+      "other_compensation": {
+        "verification_status": "UNVERIFIED_HOLD",
+        "part": "Part VII",
+        "section": "Section A",
+        "label_aliases": [
+          "Estimated amount of other compensation from the organization and related organizations"
+        ],
+        "overlap_check": "PENDING"
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FIXTURE ONLY. Fictional organization and amounts.
+  Element names are UNVERIFIED and mirror the candidate_elements in
+  config/form990_label_map.2024.json, not a validated IRS schema.
+  That config currently has xpath: null for every field, so parse_form990_xml
+  reports each field as missing until xpaths are set and verified against the
+  IRS e-file schema for the tax year.
+  Cash is split across two elements and Schedule L is a nested group; both need
+  parser aggregation support that does not exist yet.
+-->
+<Return xmlns="http://www.irs.gov/efile" returnVersion="2024v0.0">
+  <ReturnHeader>
+    <TaxYr>2024</TaxYr>
+    <Filer>
+      <BusinessName>
+        <BusinessNameLine1Txt>Example Community Health Foundation</BusinessNameLine1Txt>
+      </BusinessName>
+    </Filer>
+  </ReturnHeader>
+  <ReturnData>
+    <IRS990>
+      <CYTotalRevenueAmt>5000000</CYTotalRevenueAmt>
+      <CYTotalExpensesAmt>4800000</CYTotalExpensesAmt>
+      <VotingMembersGoverningBodyCnt>9</VotingMembersGoverningBodyCnt>
+      <VotingMembersIndependentCnt>4</VotingMembersIndependentCnt>
+      <TotalFunctionalExpensesGrp>
+        <TotalAmt>4800000</TotalAmt>
+        <ProgramServicesAmt>3600000</ProgramServicesAmt>
+      </TotalFunctionalExpensesGrp>
+      <CashNonInterestBearingGrp>
+        <BOYAmt>180000</BOYAmt>
+        <EOYAmt>100000</EOYAmt>
+      </CashNonInterestBearingGrp>
+      <SavingsAndTempCashInvstGrp>
+        <BOYAmt>320000</BOYAmt>
+        <EOYAmt>150000</EOYAmt>
+      </SavingsAndTempCashInvstGrp>
+      <InvestmentsPubTradedSecGrp>
+        <BOYAmt>400000</BOYAmt>
+        <EOYAmt>100000</EOYAmt>
+      </InvestmentsPubTradedSecGrp>
+      <NoDonorRestrictionNetAssetsGrp>
+        <BOYAmt>1500000</BOYAmt>
+        <EOYAmt>1000000</EOYAmt>
+      </NoDonorRestrictionNetAssetsGrp>
+    </IRS990>
+    <IRS990ScheduleL>
+      <BusTrInvolvingInterestedPrsnGrp>
+        <TransactionAmt>150000</TransactionAmt>
+      </BusTrInvolvingInterestedPrsnGrp>
+    </IRS990ScheduleL>
+  </ReturnData>
+</Return>
