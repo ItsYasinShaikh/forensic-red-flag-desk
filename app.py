@@ -159,13 +159,17 @@ def _dedup(seq: List[Any]) -> List[Any]:
 # Parsing
 # ----------------------------------------------------------------------------
 
-def _parse_path(path: str, display_name: str, ext: str, csv_filing_type: str) -> Dict[str, Any]:
+AUTO_YEAR = "Auto-detect from XML"
+
+
+def _parse_path(path: str, display_name: str, ext: str, form_year: Optional[str],
+                csv_filing_type: str) -> Dict[str, Any]:
     ext = ext.lower()
     if ext == ".csv":
         stmt = rji_parser.parse_csv(path, display_name, filing_type=csv_filing_type)
     elif ext == ".xml":
-        # Tax year is read from <ReturnHeader>/<TaxYr>; the parser picks the matching map.
-        stmt = rji_parser.parse_form990_xml(path, None, str(CONFIG_DIR))
+        year_arg = None if form_year in (None, "", AUTO_YEAR) else form_year
+        stmt = rji_parser.parse_form990_xml(path, year_arg, str(CONFIG_DIR))
     elif ext == ".json":
         with open(path, encoding="utf-8-sig") as fh:
             raw = json.load(fh)
@@ -177,7 +181,7 @@ def _parse_path(path: str, display_name: str, ext: str, csv_filing_type: str) ->
     return d
 
 
-def _load_upload(upload, csv_filing_type: str) -> Dict[str, Any]:
+def _load_upload(upload, form_year: Optional[str], csv_filing_type: str) -> Dict[str, Any]:
     data = upload.getvalue()
     if len(data) > MAX_UPLOAD_BYTES:
         raise ValueError("file is larger than 20 MB")
@@ -186,12 +190,12 @@ def _load_upload(upload, csv_filing_type: str) -> Dict[str, Any]:
         path = os.path.join(tmp, "upload" + ext)
         with open(path, "wb") as fh:
             fh.write(data)
-        return _parse_path(path, upload.name, ext, csv_filing_type)
+        return _parse_path(path, upload.name, ext, form_year, csv_filing_type)
 
 
-def _load_fixture(name: str, csv_filing_type: str) -> Dict[str, Any]:
+def _load_fixture(name: str, form_year: Optional[str], csv_filing_type: str) -> Dict[str, Any]:
     path = FIXTURES_DIR / name
-    return _parse_path(str(path), name, path.suffix, csv_filing_type)
+    return _parse_path(str(path), name, path.suffix, form_year, csv_filing_type)
 
 
 # ----------------------------------------------------------------------------
@@ -644,13 +648,17 @@ with st.sidebar:
     load_clicked, loader = False, None
     with st.expander("Load a statement", expanded=st.session_state["stmt"] is None):
         mode = st.radio("Source", ["Upload a file", "Demo fixture"], horizontal=True)
-        st.caption("Form 990 XML: the tax year is read automatically from the return header.")
+        year_options = [AUTO_YEAR] + rji_parser.available_map_years(str(CONFIG_DIR))
+        form_year = st.selectbox(
+            "Form 990 tax year", year_options, index=0,
+            help="Auto-detect reads <TaxYr> from the XML header and picks the matching "
+                 "label map. Manual years are for testing older/newer filings.")
         csv_type = st.selectbox("CSV filing type", ["GAAP_3_STATEMENT", "IRS_FORM_990"])
         if mode == "Upload a file":
             upload = st.file_uploader("CSV · XML (Form 990) · JSON (PDF/LLM)", type=["csv", "xml", "json"])
             load_clicked = st.button("Load uploaded file", disabled=upload is None)
             if load_clicked and upload is not None:
-                loader = lambda: _load_upload(upload, csv_type)  # noqa: E731
+                loader = lambda: _load_upload(upload, form_year, csv_type)  # noqa: E731
         else:
             fixtures = _list_fixtures()
             if not fixtures:
@@ -658,7 +666,7 @@ with st.sidebar:
             choice = st.selectbox("Demo fixture", fixtures or ["(none available)"])
             load_clicked = st.button("Load demo fixture", disabled=not fixtures)
             if load_clicked and fixtures:
-                loader = lambda: _load_fixture(choice, csv_type)  # noqa: E731
+                loader = lambda: _load_fixture(choice, form_year, csv_type)  # noqa: E731
 
     with st.expander("Engine options"):
         trigger_on = st.toggle(

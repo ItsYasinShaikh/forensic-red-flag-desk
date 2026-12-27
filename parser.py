@@ -428,6 +428,13 @@ def _ingest_entries(stmt: StatementInput, entries: List[_Entry], confirmed: bool
     periods = sorted({e[0] for e in entries if e[0]}, reverse=True)
     stmt.periods = periods
     suffix_map = _period_suffix_map(periods) if periods else {}
+    seen: Dict[str, Tuple[bool, Any, Any]] = {}   # key -> (parsed_ok, value, raw)
+    refused: set = set()
+
+    def _same_value(a: Any, b: Any) -> bool:
+        if isinstance(a, bool) or isinstance(b, bool):
+            return isinstance(a, bool) and isinstance(b, bool) and a == b
+        return a == b
 
     for period, name, raw, unit, page_raw, section in entries:
         resolved = resolve_key(name)
@@ -438,13 +445,31 @@ def _ingest_entries(stmt: StatementInput, entries: List[_Entry], confirmed: bool
         base, explicit = resolved
         key = base + (explicit or suffix_map.get(period or "", ""))
 
-        if key in stmt.line_items:
+        if key in refused:
             _err(stmt, key, "PRECONDITION_FAILED",
-                 "duplicate entry for canonical key; first value kept")
+                 "duplicate entry for a refused field; ignored")
             continue
 
         value, code, reason = (_parse_bool(raw) if base in _BOOLEAN_BASES
                                else parse_number(raw))
+        if key in seen:
+            prev_ok, prev_value, prev_raw = seen[key]
+            if str(prev_raw) == str(raw) or (prev_ok and code is None
+                                             and _same_value(prev_value, value)):
+                _err(stmt, key, "DOMAIN_WARNING",
+                     f"duplicate entry with the same value ({raw!r}); first kept")
+                continue
+            # Conflicting duplicates are never silently resolved: refuse the field
+            # so the engine blocks on it instead of computing from one value.
+            stmt.line_items.pop(key, None)
+            if key not in stmt.missing_fields:
+                stmt.missing_fields.append(key)
+            _err(stmt, key, "PRECONDITION_FAILED",
+                 f"conflicting duplicate entries ({prev_raw!r} vs {raw!r}); field refused")
+            refused.add(key)
+            continue
+
+        seen[key] = (code is None, value, raw)
         if code:
             _err(stmt, key, code, reason or "invalid value")
             if key not in stmt.missing_fields:
@@ -590,6 +615,8 @@ def parse_form990_xml(file_path: str, form_year: Optional[Union[int, str]] = Non
         year_key = detected
         stmt.periods = [year_key]
 
+    stmt.tax_year = year_key or None   # kept even when the map lookup refuses the year
+
     # --- Resolve which label-map year to apply ------------------------------
     map_year = year_key
     section, reason = _load_year_config(mapping_config_path, year_key)
@@ -622,7 +649,6 @@ def parse_form990_xml(file_path: str, form_year: Optional[Union[int, str]] = Non
         stmt.missing_fields = ["form_year_config"]
         _err(stmt, "form_year_config", "PRECONDITION_FAILED", reason)
         return stmt
-    stmt.tax_year = year_key
     stmt.label_map_year = map_year
 
     ns = section.get("namespaces", {})
@@ -647,21 +673,30 @@ def parse_form990_xml(file_path: str, form_year: Optional[Union[int, str]] = Non
         total: Optional[Union[int, float]] = None
         parts: List[str] = []
         problems: List[str] = []
+        problem_codes: List[str] = []
         for xp in paths:
             el, problem = find(xp)
             if problem:
                 problems.append(f"{xp}: {problem}")
+                problem_codes.append("PRECONDITION_FAILED")
                 continue
             if el is None:
                 continue  # optional component absent from this filing
             value, code, why = parse_number(el.text)
             if code:
                 problems.append(f"{xp}: {why or 'invalid value'}")
+                problem_codes.append(code)
                 continue
             total = value if total is None else total + value
             parts.append(f"{(el.text or '').strip()} = {xp}")
         if problems:
-            return None, None, "NON_NUMERIC", "; ".join(problems)
+            if "PRECONDITION_FAILED" in problem_codes:
+                err_code = "PRECONDITION_FAILED"
+            elif all(c == "NULL_INPUT" for c in problem_codes):
+                err_code = "NULL_INPUT"
+            else:
+                err_code = "NON_NUMERIC"
+            return None, None, err_code, "; ".join(problems)
         if total is None:
             return None, None, "NULL_INPUT", (
                 "none of the aggregated elements is present in this XML")
@@ -937,7 +972,7 @@ def _smoke_test() -> int:
             fh.write(xml_auto.replace(
                 "<SavingsAndTempCashInvstGrp><EOYAmt>150</EOYAmt></SavingsAndTempCashInvstGrp>", ""))
         with open(bad_path, "w", encoding="utf-8") as fh:
-            fh.write(xml_auto.replace("<EOYAmt>150</EOYAmt>", "<EOYAmt>n/a</EOYAmt>"))
+            fh.write(xml_auto.replace("<EOYAmt>150</EOYAmt>", "<EOYAmt>abc</EOYAmt>"))
         with open(cfg_path, "w", encoding="utf-8") as fh:
             json.dump(config, fh)
 

@@ -2,7 +2,7 @@
 
 A Streamlit forensic-accounting workbench for investigative journalists. It parses IRS Form 990 XML filings (plus GAAP statement CSVs and PDF/LLM extraction JSON), runs a gated rule engine, and surfaces anomalies and interview leads.
 
-**Leads, not conclusions.** This tool surfaces items worth reporting on; it does not establish fraud, misconduct, or any legal finding. Every flag must be checked against the source document and put to the organization for comment before publication.
+**Leads, not conclusions.** This tool surfaces items worth reporting on; it is not an accusation against any organization or person and does not establish fraud, misconduct, or any legal finding. Every flag must be checked against the source document and put to the organization for comment before publication.
 
 ## Features
 
@@ -28,13 +28,14 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Then open **Load a statement** in the sidebar and upload a `.csv`, `.json`, or Form 990 `.xml` file, or pick one of the fictional demo fixtures in `fixtures/`.
+Then open **Load a statement** in the sidebar and upload a `.csv`, `.json`, or Form 990 `.xml` file, or pick one of the fictional demo fixtures in `fixtures/`. The Form 990 tax year defaults to **Auto-detect from XML** (read from `<TaxYr>` in the return header).
 
 ## Tests
 
 ```bash
 python parser.py                  # parser smoke test
 python -m unittest engine -v      # engine unit tests (18 tests)
+python tests/run_stress_test.py   # 50-case Form 990 stress matrix (tests/stress_test_990.csv)
 ```
 
 ## Project layout
@@ -45,6 +46,8 @@ parser.py                           CSV / Form 990 XML / PDF-LLM normalizer
 engine.py                           Gated rule engine
 config/form990_label_map.<YYYY>.json  Per-year XML label maps (XPaths, units, sections)
 fixtures/                           Fictional sample inputs for demos and tests
+tests/stress_test_990.csv           Edge-case stress matrix (cash nodes, tax years, Schedule L, numeric formats, duplicates, zero denominators)
+tests/run_stress_test.py            Runner for the stress matrix
 .streamlit/config.toml              Dark theme settings
 ```
 
